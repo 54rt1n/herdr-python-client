@@ -144,8 +144,40 @@ result = client.pane_read(
     source="recent",
     lines=80,
 )
-print(result["text"])
+print(result["read"]["text"])
 ```
+
+### Read a pane region
+
+```python
+from herdr_client import HerdrClient
+
+client = HerdrClient()
+result = client.pane_targeted_read(
+    "w64e95948145ed1-1",
+    target={
+        "type": "region",
+        "left": 0,
+        "width": 80,
+        "top": 0,
+        "bottom": 0,
+    },
+)
+print(result["read"]["text"])
+```
+
+For region targets, set `target["type"]` to `"region"` and provide exactly two x-axis fields and exactly two y-axis fields:
+
+- x-axis fields: `left`, `right`, `width`
+- y-axis fields: `top`, `bottom`, `height`
+- `left` and `right` are column insets from the pane edges
+- `width` is a column count
+- `top` and `bottom` are row insets from the pane edges
+- `height` is a row count
+- combine `left` and `width` to read a span from the left edge
+- combine `right` and `width` to read a span from the right edge
+- combine `top` and `height` to read a span from the top edge
+- combine `bottom` and `height` to read a span from the bottom edge
 
 ### Wait for output
 
@@ -208,6 +240,7 @@ Current `HerdrClient` helper methods:
 - `pane_send_keys(pane_id, keys)`
 - `pane_send_input(pane_id, text="", keys=None)`
 - `pane_read(pane_id, source="recent", lines=80, strip_ansi=True)`
+- `pane_targeted_read(pane_id, target, source="visible", lines=None, strip_ansi=True, trim=False)`
 - `pane_wait_for_output(pane_id, match, source="recent", lines=None, timeout_ms=None, strip_ansi=True)`
 - `subscribe(subscriptions)`
 - `request(method, params=None)`

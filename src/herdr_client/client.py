@@ -130,6 +130,26 @@ class HerdrClient:
             params["lines"] = lines
         return self.request("pane.read", params)
 
+    def pane_targeted_read(
+        self,
+        pane_id: str,
+        target: JsonDict,
+        source: str = "visible",
+        lines: int | None = None,
+        strip_ansi: bool = True,
+        trim: bool = False,
+    ) -> JsonDict:
+        params: JsonDict = {
+            "pane_id": pane_id,
+            "source": source,
+            "target": target,
+            "strip_ansi": strip_ansi,
+            "trim": trim,
+        }
+        if lines is not None:
+            params["lines"] = lines
+        return self.request("pane.targeted_read", params)
+
     def pane_wait_for_output(
         self,
         pane_id: str,

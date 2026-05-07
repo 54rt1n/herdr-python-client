@@ -173,6 +173,64 @@ def test_pane_send_input_sends_text_and_keys(socket_path: Path) -> None:
         server.close()
 
 
+def test_pane_targeted_read_sends_region_target(socket_path: Path) -> None:
+    server = FakeHerdrServer(
+        socket_path,
+        handlers=[
+            {
+                "responses": [
+                    lambda request: {
+                        "id": request["id"],
+                        "result": {
+                            "type": "pane_targeted_read",
+                            "read": {
+                                "pane_id": "w123-1",
+                                "workspace_id": "w123",
+                                "tab_id": "w123:1",
+                                "source": "visible",
+                                "target_type": "region",
+                                "region": {
+                                    "left": 0,
+                                    "top": 0,
+                                    "width": 80,
+                                    "height": 24,
+                                },
+                                "text": "targeted output",
+                                "revision": 3,
+                                "truncated": False,
+                            },
+                        },
+                    }
+                ]
+            }
+        ],
+    )
+    server.start()
+    try:
+        client = HerdrClient(socket_path=socket_path)
+        target = {
+            "type": "region",
+            "left": 0,
+            "width": 80,
+            "top": 0,
+            "bottom": 0,
+        }
+
+        result = client.pane_targeted_read("w123-1", target)
+
+        assert result["read"]["text"] == "targeted output"
+        assert server.requests[0]["method"] == "pane.targeted_read"
+        assert server.requests[0]["params"] == {
+            "pane_id": "w123-1",
+            "source": "visible",
+            "target": target,
+            "strip_ansi": True,
+            "trim": False,
+        }
+    finally:
+        server.close()
+
+
 def test_subscription_reads_ack_then_events(socket_path: Path) -> None:
     server = FakeHerdrServer(
         socket_path,
