@@ -11,6 +11,56 @@ from .transport import resolve_socket_path
 
 JsonDict = dict[str, Any]
 
+CANONICAL_METHODS = frozenset(
+    {
+        "ping",
+        "server.stop",
+        "server.reload_config",
+        "workspace.create",
+        "workspace.list",
+        "workspace.get",
+        "workspace.focus",
+        "workspace.rename",
+        "workspace.close",
+        "worktree.list",
+        "worktree.create",
+        "worktree.open",
+        "worktree.remove",
+        "tab.create",
+        "tab.list",
+        "tab.get",
+        "tab.focus",
+        "tab.rename",
+        "tab.close",
+        "pane.split",
+        "pane.list",
+        "pane.get",
+        "pane.rename",
+        "pane.send_text",
+        "pane.send_keys",
+        "pane.send_input",
+        "pane.read",
+        "pane.report_agent",
+        "pane.report_agent_session",
+        "pane.report_metadata",
+        "pane.clear_agent_authority",
+        "pane.release_agent",
+        "pane.close",
+        "pane.wait_for_output",
+        "agent.list",
+        "agent.get",
+        "agent.read",
+        "agent.send",
+        "agent.rename",
+        "agent.focus",
+        "agent.start",
+        "events.subscribe",
+        "events.wait",
+        "integration.install",
+        "integration.uninstall",
+    }
+)
+
 
 class Subscription:
     def __init__(self, sock: socket.socket, file: Any, ack: JsonDict) -> None:
@@ -42,8 +92,19 @@ class Subscription:
 
 
 class HerdrClient:
-    def __init__(self, socket_path: str | Path | None = None, timeout: float = 5.0) -> None:
-        self.socket_path = Path(socket_path) if socket_path is not None else resolve_socket_path()
+    def __init__(
+        self,
+        socket_path: str | Path | None = None,
+        timeout: float = 5.0,
+        session: str | None = None,
+    ) -> None:
+        if socket_path is not None and session is not None:
+            raise ValueError("socket_path and session are mutually exclusive")
+        self.socket_path = (
+            Path(socket_path)
+            if socket_path is not None
+            else resolve_socket_path(session=session)
+        )
         self.timeout = timeout
 
     def _new_id(self) -> str:
@@ -79,6 +140,8 @@ class HerdrClient:
         return response["result"]
 
     def request(self, method: str, params: JsonDict | None = None) -> JsonDict:
+        if method not in CANONICAL_METHODS:
+            raise HerdrClientError(f"unsupported herdr socket method: {method}")
         with self._connect() as sock:
             return self._send_envelope(sock, method, params)
 
@@ -129,26 +192,6 @@ class HerdrClient:
         if lines is not None:
             params["lines"] = lines
         return self.request("pane.read", params)
-
-    def pane_targeted_read(
-        self,
-        pane_id: str,
-        target: JsonDict,
-        source: str = "visible",
-        lines: int | None = None,
-        strip_ansi: bool = True,
-        trim: bool = False,
-    ) -> JsonDict:
-        params: JsonDict = {
-            "pane_id": pane_id,
-            "source": source,
-            "target": target,
-            "strip_ansi": strip_ansi,
-            "trim": trim,
-        }
-        if lines is not None:
-            params["lines"] = lines
-        return self.request("pane.targeted_read", params)
 
     def pane_wait_for_output(
         self,

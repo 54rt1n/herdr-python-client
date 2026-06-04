@@ -2,7 +2,7 @@
 
 A lightweight Python client for herdr's Unix socket API.
 
-`herdr-python-client` gives Python scripts and agents a clean way to control a running [herdr](https://github.com/ogulcancelik/herdr) instance over its newline-delimited JSON Unix socket protocol. It handles socket discovery, request/response envelopes, API errors, and long-lived event subscriptions while staying close to the raw protocol.
+`herdr-python-client` gives Python scripts and agents a clean way to control a running [herdr](https://github.com/ogulcancelik/herdr) instance over its canonical newline-delimited JSON Unix socket protocol. It handles socket discovery, request/response envelopes, API errors, and long-lived event subscriptions while staying close to the raw protocol.
 
 ## Why this exists
 
@@ -24,14 +24,15 @@ This package handles those pieces and gets out of the way.
 - documented socket lookup order matching herdr
 - typed exceptions for transport failures and API errors
 - convenience methods for common workspace, tab, pane, read, wait, and subscription flows
-- raw `request()` access for the full socket method surface
+- raw `request()` access for the canonical socket method surface
+- method validation against the canonical socket API docs
 - streaming `events.subscribe` support through a context manager
 
 ## Status
 
 Alpha, but already useful.
 
-The package exposes the full raw herdr socket API through `request(method, params)`. The dedicated helper methods focus on the most common flows, and anything not wrapped yet is still available through raw requests.
+The package exposes the canonical raw herdr socket API through `request(method, params)`. The dedicated helper methods focus on the most common flows, and canonical methods not wrapped yet are still available through raw requests.
 
 ## Installation
 
@@ -61,22 +62,33 @@ Expected shape:
 
 ## Socket resolution
 
-When you construct `HerdrClient()` without an explicit `socket_path`, the client checks for a socket in this order:
+When you construct `HerdrClient()` without an explicit `socket_path`, the client follows the canonical socket resolution order that applies to Python callers:
 
-1. `HERDR_SOCKET_PATH`
-2. `$XDG_RUNTIME_DIR/herdr.sock`
-3. `$XDG_CONFIG_HOME/herdr/herdr.sock`
+1. `session="name"` constructor argument
+2. `HERDR_SOCKET_PATH`
+3. `HERDR_SESSION=name`
 4. `$HOME/.config/herdr/herdr.sock`
-5. `/tmp/herdr.sock`
+
+Named sessions resolve to `$HOME/.config/herdr/sessions/<name>/herdr.sock`.
 
 If no socket is found, construction raises `FileNotFoundError`.
 
-You can also pass a socket path directly:
+You can also pass a socket path directly as a low-level override:
+
+```python
+from pathlib import Path
+
+from herdr_client import HerdrClient
+
+client = HerdrClient(socket_path=Path.home() / ".config" / "herdr" / "herdr.sock")
+```
+
+Or target a named session:
 
 ```python
 from herdr_client import HerdrClient
 
-client = HerdrClient(socket_path="/tmp/herdr.sock")
+client = HerdrClient(session="docs")
 ```
 
 ## Usage
@@ -147,38 +159,6 @@ result = client.pane_read(
 print(result["read"]["text"])
 ```
 
-### Read a pane region
-
-```python
-from herdr_client import HerdrClient
-
-client = HerdrClient()
-result = client.pane_targeted_read(
-    "w64e95948145ed1-1",
-    target={
-        "type": "region",
-        "left": 0,
-        "width": 80,
-        "top": 0,
-        "bottom": 0,
-    },
-)
-print(result["read"]["text"])
-```
-
-For region targets, set `target["type"]` to `"region"` and provide exactly two x-axis fields and exactly two y-axis fields:
-
-- x-axis fields: `left`, `right`, `width`
-- y-axis fields: `top`, `bottom`, `height`
-- `left` and `right` are column insets from the pane edges
-- `width` is a column count
-- `top` and `bottom` are row insets from the pane edges
-- `height` is a row count
-- combine `left` and `width` to read a span from the left edge
-- combine `right` and `width` to read a span from the right edge
-- combine `top` and `height` to read a span from the top edge
-- combine `bottom` and `height` to read a span from the bottom edge
-
 ### Wait for output
 
 ```python
@@ -240,7 +220,6 @@ Current `HerdrClient` helper methods:
 - `pane_send_keys(pane_id, keys)`
 - `pane_send_input(pane_id, text="", keys=None)`
 - `pane_read(pane_id, source="recent", lines=80, strip_ansi=True)`
-- `pane_targeted_read(pane_id, target, source="visible", lines=None, strip_ansi=True, trim=False)`
 - `pane_wait_for_output(pane_id, match, source="recent", lines=None, timeout_ms=None, strip_ansi=True)`
 - `subscribe(subscriptions)`
 - `request(method, params=None)`
@@ -290,7 +269,7 @@ This package is a client for herdr, not a replacement for herdr itself. You stil
 Upstream project and protocol documentation:
 
 - herdr: https://github.com/ogulcancelik/herdr
-- socket API docs: https://github.com/ogulcancelik/herdr/blob/master/SOCKET_API.md
+- socket API docs: https://github.com/ogulcancelik/herdr/blob/9c18014c09ca419e517dc3ff5684287cd0f47d43/website/src/content/docs/socket-api.mdx
 
 ## Author
 

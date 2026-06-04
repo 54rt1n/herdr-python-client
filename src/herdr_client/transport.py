@@ -5,35 +5,38 @@ from pathlib import Path
 from typing import Iterable
 
 
-def DEFAULT_SOCKET_CANDIDATES() -> list[Path]:
-    candidates: list[Path] = []
+def _config_dir() -> Path:
+    return Path.home() / ".config" / "herdr"
+
+
+def _session_socket_path(session: str) -> Path:
+    if not session:
+        raise ValueError("session must not be empty")
+    return _config_dir() / "sessions" / session / "herdr.sock"
+
+
+def DEFAULT_SOCKET_CANDIDATES(session: str | None = None) -> list[Path]:
+    if session is not None:
+        return [_session_socket_path(session)]
+
     explicit = os.environ.get("HERDR_SOCKET_PATH")
     if explicit:
-        candidates.append(Path(explicit))
+        return [Path(explicit)]
 
-    xdg_runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
-    if xdg_runtime_dir:
-        candidates.append(Path(xdg_runtime_dir) / "herdr.sock")
+    env_session = os.environ.get("HERDR_SESSION")
+    if env_session:
+        return [_session_socket_path(env_session)]
 
-    xdg_config_home = os.environ.get("XDG_CONFIG_HOME")
-    if xdg_config_home:
-        candidates.append(Path(xdg_config_home) / "herdr" / "herdr.sock")
-
-    candidates.append(Path.home() / ".config" / "herdr" / "herdr.sock")
-    candidates.append(Path("/tmp/herdr.sock"))
-
-    deduped: list[Path] = []
-    seen: set[Path] = set()
-    for candidate in candidates:
-        if candidate in seen:
-            continue
-        seen.add(candidate)
-        deduped.append(candidate)
-    return deduped
+    return [_config_dir() / "herdr.sock"]
 
 
-def resolve_socket_path(candidates: Iterable[Path] | None = None) -> Path:
-    resolved_candidates = list(candidates) if candidates is not None else DEFAULT_SOCKET_CANDIDATES()
+def resolve_socket_path(
+    candidates: Iterable[Path] | None = None,
+    session: str | None = None,
+) -> Path:
+    resolved_candidates = (
+        list(candidates) if candidates is not None else DEFAULT_SOCKET_CANDIDATES(session)
+    )
     for candidate in resolved_candidates:
         if candidate.exists():
             return candidate

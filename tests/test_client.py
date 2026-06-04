@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from herdr_client.client import HerdrClient
-from herdr_client.exceptions import HerdrApiError
+from herdr_client.exceptions import HerdrApiError, HerdrClientError
 
 
 class FakeHerdrServer:
@@ -173,62 +173,13 @@ def test_pane_send_input_sends_text_and_keys(socket_path: Path) -> None:
         server.close()
 
 
-def test_pane_targeted_read_sends_region_target(socket_path: Path) -> None:
-    server = FakeHerdrServer(
-        socket_path,
-        handlers=[
-            {
-                "responses": [
-                    lambda request: {
-                        "id": request["id"],
-                        "result": {
-                            "type": "pane_targeted_read",
-                            "read": {
-                                "pane_id": "w123-1",
-                                "workspace_id": "w123",
-                                "tab_id": "w123:1",
-                                "source": "visible",
-                                "target_type": "region",
-                                "region": {
-                                    "left": 0,
-                                    "top": 0,
-                                    "width": 80,
-                                    "height": 24,
-                                },
-                                "text": "targeted output",
-                                "revision": 3,
-                                "truncated": False,
-                            },
-                        },
-                    }
-                ]
-            }
-        ],
-    )
-    server.start()
-    try:
-        client = HerdrClient(socket_path=socket_path)
-        target = {
-            "type": "region",
-            "left": 0,
-            "width": 80,
-            "top": 0,
-            "bottom": 0,
-        }
+def test_request_rejects_non_canonical_method(socket_path: Path) -> None:
+    client = HerdrClient(socket_path=socket_path)
 
-        result = client.pane_targeted_read("w123-1", target)
+    with pytest.raises(HerdrClientError) as exc:
+        client.request("pane.targeted_read", {"pane_id": "w123-1"})
 
-        assert result["read"]["text"] == "targeted output"
-        assert server.requests[0]["method"] == "pane.targeted_read"
-        assert server.requests[0]["params"] == {
-            "pane_id": "w123-1",
-            "source": "visible",
-            "target": target,
-            "strip_ansi": True,
-            "trim": False,
-        }
-    finally:
-        server.close()
+    assert "unsupported herdr socket method" in str(exc.value)
 
 
 def test_subscription_reads_ack_then_events(socket_path: Path) -> None:
